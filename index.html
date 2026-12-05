@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>L5-M1 Terrain Ground Type — Mecha WebXR (Quest 3S)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #14171a;
+      color: #f1f5f9;
+      user-select: none;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Tático Glassmorphism */
+    #hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+    }
+    .glass-panel {
+      background: rgba(16, 20, 24, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 13px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+    }
+    .title-badge {
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .title-badge h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #f8fafc;
+    }
+    .spec-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.35);
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(24, 30, 36, 0.84);
+      color: #f1f5f9;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      backdrop-filter: blur(10px);
+    }
+    .hud-btn:hover {
+      background: rgba(42, 52, 62, 0.92);
+      border-color: rgba(255, 255, 255, 0.34);
+    }
+    .hud-btn:active { transform: scale(0.96); }
+    .hud-btn.active {
+      background: rgba(184, 147, 109, 0.32);
+      border-color: #d6b28a;
+      color: #fef3c7;
+    }
+    .hud-btn.primary-ar {
+      background: linear-gradient(135deg, #059669, #0d9488);
+      border-color: rgba(110, 231, 183, 0.45);
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.28);
+    }
+    .hud-btn.weapon-btn {
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+    .hud-btn.weapon-btn:hover {
+      background: rgba(180, 83, 9, 0.45);
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+
+    /* Seletor de Cores (4 Variantes da Folha Técnica) */
+    .swatch-bar {
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .swatch-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-right: 2px;
+    }
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.selected {
+      border-color: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+      transform: scale(1.12);
+    }
+
+    #hud-bottom {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .spec-card {
+      padding: 10px 14px;
+      max-width: 440px;
+      pointer-events: auto;
+    }
+    .spec-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2c29b;
+      margin-bottom: 4px;
+    }
+    .spec-body {
+      font-size: 11px;
+      line-height: 1.48;
+      color: #cbd5e1;
+    }
+    .controls-card {
+      padding: 9px 13px;
+      font-size: 10.8px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      max-width: 380px;
+      pointer-events: auto;
+    }
+
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 20, 26, 0.92);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 30;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .controls-card { display: none; }
+      .title-badge h1 { font-size: 11.5px; }
+      .hud-btn { font-size: 10.5px; padding: 7px 9px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HUD Superior -->
+  <div id="hud-top">
+    <div class="hud-group glass-panel title-badge">
+      <h1>L5-M1 TERRAIN • GROUND TYPE</h1>
+      <span id="mode-badge" class="spec-pill">6.5m | 10t | 26cm AR</span>
+    </div>
+
+    <div class="hud-group">
+      <button id="btn-ar" class="hud-btn primary-ar" title="Entrar em Realidade Mista no Meta Quest 3S">
+        🥽 AR (Quest 3S)
+      </button>
+      <button id="btn-bushmaster" class="hud-btn weapon-btn" title="Disparar Canhão 25mm Bushmaster (Tecla 1)">
+        🔫 25mm Bushmaster
+      </button>
+      <button id="btn-bazooka" class="hud-btn weapon-btn" title="Disparar Bazuca HE Antiveículo (Tecla 2)">
+        🚀 Bazuca HE
+      </button>
+      <button id="btn-missiles" class="hud-btn weapon-btn" title="Lançar Salva do Pod de 6 Mísseis (Tecla 3)">
+        🎯 Pod Mísseis (x6)
+      </button>
+      <button id="btn-drive" class="hud-btn" title="Alternar entre Caminhada Bípede e Esteiras Caterpillar (Shift)">
+        ⚙️ Modo: Bípede
+      </button>
+      <button id="btn-sound" class="hud-btn" title="Ativar ou silenciar áudio tático">
+        🔊 Som
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast">L5-M1 Terrain Ground Type pronto para operação.</div>
+
+  <!-- HUD Inferior -->
+  <div id="hud-bottom">
+    <div class="glass-panel spec-card">
+      <div id="ui-spec-title" class="spec-title">UNIDADE PADRÃO DE TERRENO • DESERT TAN</div>
+      <div class="spec-body">
+        <b>Armamento:</b> Canhão 25mm Bushmaster (alimentação por tambor dorsal) • Bazuca HE Antiveículo • Pod 6x Mísseis • Metralhadora Coaxial.<br/>
+        <b>Mobilidade:</b> Pernas blindadas + Esteiras Caterpillar traseiras integradas • Guincho frontal.
+      </div>
+    </div>
+
+    <div class="glass-panel swatch-bar">
+      <span class="swatch-label">PINTURA:</span>
+      <button class="swatch selected" data-variant="desert" style="background:#b8936d;" title="Desert Tan (Padrão)"></button>
+      <button class="swatch" data-variant="olive"  style="background:#656c4d;" title="Olive Drab (Floresta)"></button>
+      <button class="swatch" data-variant="naval"  style="background:#9cb4c2;" title="Naval / Urbano Cinza-Azulado"></button>
+      <button class="swatch" data-variant="arctic" style="background:#dce6ef;" title="Arctic White (Neve)"></button>
+    </div>
+
+    <div class="glass-panel controls-card">
+      <b>🖱️ Desktop:</b> Arraste para orbitar • <b>WASD</b> mover • <b>Shift</b> Esteiras • <b>1/2/3</b> Armas • <b>C</b> Pintura.<br/>
+      <b>🥽 Quest 3S:</b> Laser Esq. + Gatilho reposiciona • Analógico Dir. move • Gatilho Dir. atira • <b>A</b> Esteiras • <b>B</b> Troca Arma.
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. CONSTANTES DE ESCALA REAL & CONFIGURAÇÃO META QUEST 3S
+    // =========================================================================
+    // Referência exata: Humano de 1,75 m = 7,0 cm (0.070 m) em AR
+    // Portanto 1 unidade virtual = 1,0 metro real = 0,04 m em AR
+    // L5-M1 (6,5 m reais) mede exatamente 26,0 cm (0,26 m) sobre sua mesa/chão em AR!
+    const AR_WORLD_SCALE = 0.070 / 1.75; // 0.04
+    const DISABLE_LEFT_THUMBSTICK = true; // Bloqueio rígido contra drift do analógico esquerdo
+
+    let isARMode = false;
+    let soundEnabled = true;
+    let simTime = 0;
+    let trackDriveMode = false; // false = Caminhada Bípede | true = Deslocamento por Esteiras Caterpillar
+    let activeWeaponIndex = 0;  // 0 = Bushmaster, 1 = Bazooka, 2 = Missile Pod
+
+    // Objetos reutilizáveis para zero alocação no loop principal (72-90 FPS no Quest 3S)
+    const _vA = new THREE.Vector3();
+    const _vB = new THREE.Vector3();
+    const _vC = new THREE.Vector3();
+    const _vCamFwd = new THREE.Vector3();
+    const _vCamRight = new THREE.Vector3();
+    const _vMoveDir = new THREE.Vector3();
+    const _m4 = new THREE.Matrix4();
+    const _qA = new THREE.Quaternion();
+
+    // =========================================================================
+    // 2. TOAST DE FEEDBACK
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // =========================================================================
+    // 3. SINTETIZADOR DE ÁUDIO TÁTICO PROCEDURAL (WEB AUDIO API)
+    // =========================================================================
+    let audioCtx = null;
+    let noiseBuffer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        const len = audioCtx.sampleRate * 1.5;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playBushmasterShot() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(165, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.085);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.26, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.1);
+
+      if (noiseBuffer) {
+        const n = audioCtx.createBufferSource();
+        n.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1150, t);
+        bp.Q.value = 1.1;
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.24, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        n.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+        n.start(t); n.stop(t + 0.09);
+      }
+    }
+
+    function playBazookaLaunch() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.35);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.36, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.4);
+
+      if (noiseBuffer) {
+        const n = audioCtx.createBufferSource();
+        n.buffer = noiseBuffer;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'bandpass';
+        lp.frequency.setValueAtTime(650, t);
+        lp.frequency.exponentialRampToValueAtTime(220, t + 0.48);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.32, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.50);
+        n.connect(lp); lp.connect(ng); ng.connect(audioCtx.destination);
+        n.start(t); n.stop(t + 0.52);
+      }
+    }
+
+    function playMissileWhoosh() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx || !noiseBuffer) return;
+      const t = audioCtx.currentTime;
+      const n = audioCtx.createBufferSource();
+      n.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(1800, t);
+      bp.frequency.exponentialRampToValueAtTime(520, t + 0.34);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+      n.connect(bp); bp.connect(g); g.connect(audioCtx.destination);
+      n.start(t); n.stop(t + 0.38);
+    }
+
+    function playExplosion(big = true) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const dur = big ? 0.65 : 0.32;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(big ? 82 : 115, t);
+      osc.frequency.exponentialRampToValueAtTime(22, t + dur);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(big ? 0.38 : 0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + dur + 0.02);
+
+      if (noiseBuffer) {
+        const n = audioCtx.createBufferSource();
+        n.buffer = noiseBuffer;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(big ? 750 : 1050, t);
+        lp.frequency.exponentialRampToValueAtTime(120, t + dur);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(big ? 0.34 : 0.20, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        n.connect(lp); lp.connect(ng); ng.connect(audioCtx.destination);
+        n.start(t); n.stop(t + dur + 0.02);
+      }
+    }
+
+    function playHeavyFootstep() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(76, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.14);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.18);
+    }
+
+    // =========================================================================
+    // 4. TEXTURAS PROCEDURAIS HARD-SURFACE (BLINDAGEM, ESTÊNCIL & ESTEIRAS)
+    // =========================================================================
+    function createArmorPanelTexture(baseHex, accentHex, stencilText = 'L5-M1') {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Granulação sutil de pintura militar fosca
+      for (let i = 0; i < 3600; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.045)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      // Linhas de junção de chapas de blindagem
+      ctx.strokeStyle = 'rgba(18, 18, 20, 0.36)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, 10, 492, 492);
+      ctx.beginPath();
+      ctx.moveTo(10, 180); ctx.lineTo(502, 180);
+      ctx.moveTo(10, 355); ctx.lineTo(502, 355);
+      ctx.moveTo(256, 10); ctx.lineTo(256, 180);
+      ctx.stroke();
+
+      // Realce metálico leve nas bordas das chapas (edge wear)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(13, 13, 486, 486);
+
+      // Parafusos / rebites nos cantos
+      const rivets = [
+        [26, 26], [240, 26], [272, 26], [486, 26],
+        [26, 166], [240, 166], [272, 166], [486, 166],
+        [26, 196], [486, 196], [26, 340], [486, 340],
+        [26, 486], [486, 486]
+      ];
+      for (const [rx, ry] of rivets) {
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath(); ctx.arc(rx, ry, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath(); ctx.arc(rx - 1, ry - 1, 2.0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Faixa tática discreta e marcação estêncil militar
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(28, 372, 456, 24);
+      ctx.globalAlpha = 1.0;
+
+      ctx.fillStyle = 'rgba(245, 245, 240, 0.72)';
+      ctx.font = '700 26px "JetBrains Mono", monospace';
+      ctx.fillText(stencilText, 36, 456);
+      ctx.font = '700 16px "JetBrains Mono", monospace';
+      ctx.fillText('00  //  GROUND TYPE', 36, 480);
+
+      // Listra diagonal pequena de advertência
+      ctx.fillStyle = 'rgba(245, 245, 240, 0.65)';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(365 + i * 24, 434, 12, 34);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createTrackTreadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1b1d20';
+      ctx.fillRect(0, 0, 256, 512);
+
+      for (let y = 0; y < 512; y += 32) {
+        ctx.fillStyle = '#2d3138';
+        ctx.fillRect(14, y + 4, 228, 18);
+        ctx.fillStyle = '#3f454e';
+        ctx.fillRect(22, y + 6, 94, 10);
+        ctx.fillRect(140, y + 6, 94, 10);
+        ctx.fillStyle = '#121316';
+        ctx.fillRect(120, y, 16, 32);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 3);
+      return tex;
+    }
+
+    function createWarningBandTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(0, 22, 256, 20);
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 14px monospace';
+      ctx.fillText('CAUTION  HE-AV  DANGER', 24, 17);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // 4 Variantes oficiais de pintura da imagem 993.jpg
+    const PAINT_VARIANTS = {
+      desert: {
+        label: 'DESERT TAN',
+        primary: '#b8936d',
+        secondary: '#8d6e4e',
+        accent: '#69533c'
+      },
+      olive: {
+        label: 'OLIVE DRAB',
+        primary: '#656c4d',
+        secondary: '#4b5239',
+        accent: '#373d29'
+      },
+      naval: {
+        label: 'NAVAL BLUE-GREY',
+        primary: '#9cb4c2',
+        secondary: '#728998',
+        accent: '#526573'
+      },
+      arctic: {
+        label: 'ARCTIC WHITE',
+        primary: '#dce6ef',
+        secondary: '#b3c3d2',
+        accent: '#8295a8'
+      }
+    };
+
+    const TEX_TRACKS = createTrackTreadTexture();
+    const TEX_WARNING = createWarningBandTexture();
+
+    // Materiais compartilhados (atualizados dinamicamente ao trocar de pintura)
+    const matArmorPrimary = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: createArmorPanelTexture(PAINT_VARIANTS.desert.primary, PAINT_VARIANTS.desert.accent, 'L5-M1'),
+      roughness: 0.56,
+      metalness: 0.24
+    });
+    const matArmorSecondary = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(PAINT_VARIANTS.desert.secondary),
+      roughness: 0.62,
+      metalness: 0.22
+    });
+    const matGunmetal = new THREE.MeshStandardMaterial({
+      color: 0x2e333a,
+      roughness: 0.44,
+      metalness: 0.72
+    });
+    const matDarkFrame = new THREE.MeshStandardMaterial({
+      color: 0x1e2227,
+      roughness: 0.52,
+      metalness: 0.65
+    });
+    const matSteel = new THREE.MeshStandardMaterial({
+      color: 0x7b838e,
+      roughness: 0.30,
+      metalness: 0.86
+    });
+    const matBazookaTube = new THREE.MeshStandardMaterial({
+      color: 0x626a73,
+      roughness: 0.34,
+      metalness: 0.78
+    });
+    const matWarningBand = new THREE.MeshStandardMaterial({
+      map: TEX_WARNING,
+      roughness: 0.45,
+      metalness: 0.25
+    });
+    const matTrackRubber = new THREE.MeshStandardMaterial({
+      map: TEX_TRACKS,
+      roughness: 0.86,
+      metalness: 0.14
+    });
+    const matStrap = new THREE.MeshStandardMaterial({
+      color: 0x4b4c3d,
+      roughness: 0.85,
+      metalness: 0.1
+    });
+    const matEmeraldGlass = new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.65,
+      roughness: 0.12,
+      metalness: 0.35
+    });
+    const matLensRing = new THREE.MeshStandardMaterial({
+      color: 0xa7f3d0,
+      emissive: 0x34d399,
+      emissiveIntensity: 2.2,
+      roughness: 0.08,
+      metalness: 0.2
+    });
+
+    function applyPaintVariant(key) {
+      const v = PAINT_VARIANTS[key];
+      if (!v) return;
+      if (matArmorPrimary.map) matArmorPrimary.map.dispose();
+      matArmorPrimary.map = createArmorPanelTexture(v.primary, v.accent, 'L5-M1');
+      matArmorPrimary.needsUpdate = true;
+      matArmorSecondary.color.set(v.secondary);
+
+      document.getElementById('ui-spec-title').textContent = `UNIDADE PADRÃO DE TERRENO • ${v.label}`;
+      document.querySelectorAll('.swatch').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.variant === key);
+      });
+      showToast(`🎨 Pintura aplicada: ${v.label}`);
+    }
+
+    // =========================================================================
+    // 5. CENA THREE.JS, ILUMINAÇÃO DE ESTÚDIO CINEMATOGRÁFICA & DUAL-MODE AR
+    // =========================================================================
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.xr.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const studioBg = new THREE.Color(0x1b2026);
+    scene.background = studioBg;
+    scene.fog = new THREE.FogExp2(0x1b2026, 0.016);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.01, 160);
+    camera.position.set(5.4, 4.4, 8.8);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 3.2;
+    controls.maxDistance = 24;
+    controls.target.set(0, 3.1, 0);
+
+    // Iluminação cinematográfica (Key quente + Rim frio + Bounce + Hemisphere)
+    const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x2b313a, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.35);
+    keyLight.position.set(9, 15, 10);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 48;
+    const shD = 12;
+    keyLight.shadow.camera.left = -shD;
+    keyLight.shadow.camera.right = shD;
+    keyLight.shadow.camera.top = shD;
+    keyLight.shadow.camera.bottom = -shD;
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.95);
+    rimLight.position.set(-10, 8, -9);
+    scene.add(rimLight);
+
+    const bounceLight = new THREE.DirectionalLight(0xfde68a, 0.38);
+    bounceLight.position.set(0, -3, 7);
+    scene.add(bounceLight);
+
+    // Raiz do mundo (escala 1.0 no Estúdio, 0.04 em AR = 26 cm de altura!)
+    const worldRoot = new THREE.Group();
+    scene.add(worldRoot);
+
+    // Hangar / Plataforma de Estúdio (visível apenas no Desktop)
+    const studioFloorGroup = new THREE.Group();
+    const floorMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(42, 64),
+      new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.84, metalness: 0.16 })
+    );
+    floorMesh.rotation.x = -Math.PI * 0.5;
+    floorMesh.receiveShadow = true;
+    studioFloorGroup.add(floorMesh);
+
+    const floorGrid = new THREE.GridHelper(40, 40, 0x475569, 0x334155);
+    floorGrid.position.y = 0.006;
+    floorGrid.material.opacity = 0.42;
+    floorGrid.material.transparent = true;
+    studioFloorGroup.add(floorGrid);
+
+    // Anel tático no chão sob o mecha
+    const padRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.5, 3.68, 48),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+    );
+    padRing.rotation.x = -Math.PI * 0.5;
+    padRing.position.y = 0.01;
+    studioFloorGroup.add(padRing);
+    worldRoot.add(studioFloorGroup);
+
+    // Plano receptor de sombras invisível em AR
+    const arShadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.ShadowMaterial({ opacity: 0.40 })
+    );
+    arShadowPlane.rotation.x = -Math.PI * 0.5;
+    arShadowPlane.receiveShadow = true;
+    arShadowPlane.visible = false;
+    worldRoot.add(arShadowPlane);
+
+    // =========================================================================
+    // 6. HELPERS DE GEOMETRIA CHANFRADA (HARD-SURFACE MECHA ARMOR)
+    // =========================================================================
+    function makeBeveledPlate(pts, depth, bevel = 0.06) {
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 2
+      });
+      geo.center();
+      return geo;
+    }
+
+    function addShadowMesh(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+
+    // =========================================================================
+    // 7. CONSTRUÇÃO DO MECHA L5-M1 TERRAIN GROUND TYPE (6,5 METROS REAIS)
+    // =========================================================================
+    function buildL5M1Mecha() {
+      const root = new THREE.Group();
+      const rig = {
+        root,
+        pelvis: new THREE.Group(),
+        torso: new THREE.Group(),
+        sensorPod: new THREE.Group(),
+        coaxGun: new THREE.Group(),
+        rightShoulder: new THREE.Group(),
+        rightElbow: new THREE.Group(),
+        bazookaGroup: new THREE.Group(),
+        bazookaMuzzle: new THREE.Object3D(),
+        bazookaRearVent: new THREE.Object3D(),
+        leftShoulder: new THREE.Group(),
+        leftElbow: new THREE.Group(),
+        bushmasterGroup: new THREE.Group(),
+        bushmasterBarrel: new THREE.Group(),
+        bushmasterMuzzle: new THREE.Object3D(),
+        missilePod: new THREE.Group(),
+        missileHatches: [],
+        missileMuzzles: [],
+        legs: { left: {}, right: {} },
+        roadWheels: [],
+        speed: 0,
+        walkPhase: 0,
+        lastStepSign: 1,
+        crouchAlpha: 0,
+        bazookaRecoil: 0,
+        bushmasterRecoil: 0,
+        missileHatchOpen: 0
+      };
+
+      // -----------------------------------------------------------------------
+      // A. PÉLVIS / CINTURA + GUINCHO FRONTAL + RACK TRASEIRO (y ≈ 3.15m)
+      // -----------------------------------------------------------------------
+      rig.pelvis.position.set(0, 3.18, 0);
+      root.add(rig.pelvis);
+
+      // Bloco central da cintura
+      addShadowMesh(rig.pelvis, new THREE.BoxGeometry(1.52, 0.62, 1.32), matGunmetal, 0, 0, 0);
+      addShadowMesh(rig.pelvis, makeBeveledPlate([[-0.76, -0.26], [0.76, -0.26], [0.64, 0.28], [-0.64, 0.28]], 0.24, 0.04), matArmorSecondary, 0, 0.04, 0.62);
+
+      // Guincho tático frontal (Winch Drum + cabo de aço + olhais de reboque)
+      const winchHousing = new THREE.Group();
+      winchHousing.position.set(0, -0.20, 0.72);
+      rig.pelvis.add(winchHousing);
+      addShadowMesh(winchHousing, new THREE.BoxGeometry(0.76, 0.28, 0.34), matDarkFrame, 0, 0, 0);
+      const winchDrum = addShadowMesh(winchHousing, new THREE.CylinderGeometry(0.12, 0.12, 0.56, 14), matSteel, 0, -0.02, 0.06, 0, 0, Math.PI * 0.5);
+      // Enrolamento de cabo no tambor
+      for (let i = -3; i <= 3; i++) {
+        addShadowMesh(winchHousing, new THREE.TorusGeometry(0.125, 0.015, 6, 14), matGunmetal, i * 0.065, -0.02, 0.06, 0, Math.PI * 0.5, 0);
+      }
+      // Suportes laterais da cintura (ganchos)
+      for (const s of [-1, 1]) {
+        addShadowMesh(rig.pelvis, new THREE.BoxGeometry(0.24, 0.42, 0.34), matGunmetal, s * 0.56, -0.06, 0.68);
+        addShadowMesh(rig.pelvis, new THREE.CylinderGeometry(0.055, 0.055, 0.28, 10), matSteel, s * 0.56, -0.18, 0.74, 0, 0, Math.PI * 0.5);
+      }
+
+      // Rack traseiro de gerador / caixas de munição atrás da cintura
+      addShadowMesh(rig.pelvis, new THREE.BoxGeometry(1.36, 0.56, 0.62), matDarkFrame, 0, 0.14, -0.92);
+      for (let i = -1; i <= 1; i++) {
+        addShadowMesh(rig.pelvis, new THREE.BoxGeometry(0.36, 0.38, 0.46), matStrap, i * 0.42, 0.32, -0.95);
+      }
+
+      // -----------------------------------------------------------------------
+      // B. TORSO BLINDADO ANGULAR (COCKPIT + CÚPULA + SENSOR OPTICO + FUMAÇA)
+      // -----------------------------------------------------------------------
+      rig.torso.position.set(0, 0.44, 0.05);
+      rig.pelvis.add(rig.torso);
+
+      // Núcleo estrutural do torso
+      addShadowMesh(rig.torso, new THREE.BoxGeometry(1.76, 1.48, 1.84), matDarkFrame, 0, 0.88, -0.10);
+
+      // Perfil lateral chanfrado da carapaça principal do cockpit (projeção frontal agressiva como no 993.jpg)
+      const hullProfile = [
+        [-1.02, 0.08], [0.85, 0.08], [1.46, 0.56], [1.28, 1.38],
+        [0.42, 1.94], [-0.88, 1.94], [-1.18, 1.42]
+      ];
+      const mainHullGeo = makeBeveledPlate(hullProfile, 1.56, 0.07);
+      const mainHull = addShadowMesh(rig.torso, mainHullGeo, matArmorPrimary, 0, 1.02, 0.24, 0, Math.PI * 0.5, 0);
+
+      // Placa frontal inclinada (Glacis superior blindado)
+      const glacisGeo = makeBeveledPlate([[-0.70, -0.62], [0.70, -0.62], [0.58, 0.64], [-0.58, 0.64]], 0.16, 0.05);
+      addShadowMesh(rig.torso, glacisGeo, matArmorPrimary, 0, 1.18, 1.34, -0.48, 0, 0);
+
+      // Bochechas laterais blindadas + entradas de ar
+      for (const s of [-1, 1]) {
+        addShadowMesh(rig.torso, makeBeveledPlate([[-0.56, -0.44], [0.56, -0.44], [0.44, 0.46], [-0.46, 0.46]], 0.26, 0.04), matArmorSecondary, s * 0.94, 1.08, 0.22, 0, Math.PI * 0.5, 0);
+        // Pequena luz de navegação verde lateral
+        addShadowMesh(rig.torso, new THREE.BoxGeometry(0.08, 0.12, 0.16), matEmeraldGlass, s * 0.88, 1.48, 0.68);
+        // Radiadores/grades traseiras do motor
+        addShadowMesh(rig.torso, new THREE.BoxGeometry(0.46, 0.56, 0.34), matGunmetal, s * 0.56, 1.46, -0.96);
+      }
+
+      // Lançadores triplos de granada de fumaça na bochecha esquerda do cockpit (idêntico à imagem!)
+      const smokeGroup = new THREE.Group();
+      smokeGroup.position.set(0.86, 1.10, 1.05);
+      smokeGroup.rotation.set(-0.22, 0.38, -0.18);
+      rig.torso.add(smokeGroup);
+      addShadowMesh(smokeGroup, new THREE.BoxGeometry(0.14, 0.42, 0.16), matDarkFrame, 0, 0, 0);
+      for (let i = 0; i < 3; i++) {
+        addShadowMesh(smokeGroup, new THREE.CylinderGeometry(0.042, 0.045, 0.24, 8), matArmorSecondary, 0.08, -0.13 + i * 0.13, 0.08, 0.35, 0, -0.6);
+      }
+
+      // Cúpula do comandante no topo com visores verdes brilhantes (altura total ~6.25m)
+      const cupola = new THREE.Group();
+      cupola.position.set(0, 2.06, 0.18);
+      rig.torso.add(cupola);
+      addShadowMesh(cupola, new THREE.CylinderGeometry(0.56, 0.72, 0.28, 6), matArmorPrimary, 0, 0.08, 0, 0, Math.PI / 6, 0);
+      addShadowMesh(cupola, new THREE.BoxGeometry(0.66, 0.10, 0.74), matArmorSecondary, 0, 0.24, -0.02);
+      // 3 Visores frontais blindados de vidro esmeralda
+      addShadowMesh(cupola, new THREE.BoxGeometry(0.36, 0.11, 0.06), matEmeraldGlass, 0, 0.09, 0.57, -0.25, 0, 0);
+      addShadowMesh(cupola, new THREE.BoxGeometry(0.24, 0.11, 0.06), matEmeraldGlass, 0.34, 0.09, 0.48, -0.22, 0.52, 0);
+      addShadowMesh(cupola, new THREE.BoxGeometry(0.24, 0.11, 0.06), matEmeraldGlass, -0.34, 0.09, 0.48, -0.22, -0.52, 0);
+
+      // Antena tática vertical no topo (chega a ~6.5m)
+      addShadowMesh(cupola, new THREE.CylinderGeometry(0.03, 0.045, 0.18, 8), matDarkFrame, 0.46, 0.22, -0.28);
+      addShadowMesh(cupola, new THREE.CylinderGeometry(0.014, 0.024, 1.05, 6), matDarkFrame, 0.46, 0.78, -0.28);
+
+      // Pod de Sensor Óptico Frontal ("Mono-Eye" esmeralda brilhante sob a proa)
+      rig.sensorPod.position.set(0, 0.44, 1.38);
+      rig.torso.add(rig.sensorPod);
+      addShadowMesh(rig.sensorPod, new THREE.BoxGeometry(0.92, 0.36, 0.48), matGunmetal, 0, 0, 0);
+      addShadowMesh(rig.sensorPod, new THREE.BoxGeometry(0.98, 0.08, 0.54), matArmorSecondary, 0, 0.20, 0.02);
+      // Lente principal central
+      addShadowMesh(rig.sensorPod, new THREE.CylinderGeometry(0.14, 0.15, 0.12, 16), matDarkFrame, 0, 0, 0.24, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.sensorPod, new THREE.CylinderGeometry(0.105, 0.105, 0.14, 16), matLensRing, 0, 0, 0.25, Math.PI * 0.5, 0, 0);
+      // Sensores secundários laterais
+      addShadowMesh(rig.sensorPod, new THREE.CylinderGeometry(0.055, 0.055, 0.10, 12), matSteel, -0.28, 0.02, 0.23, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.sensorPod, new THREE.CylinderGeometry(0.045, 0.045, 0.10, 12), matEmeraldGlass, 0.28, 0.02, 0.23, Math.PI * 0.5, 0, 0);
+
+      // Metralhadora coaxial sob o queixo
+      rig.coaxGun.position.set(-0.34, 0.12, 1.24);
+      rig.torso.add(rig.coaxGun);
+      addShadowMesh(rig.coaxGun, new THREE.BoxGeometry(0.16, 0.14, 0.34), matStrap, 0, 0, 0);
+      addShadowMesh(rig.coaxGun, new THREE.CylinderGeometry(0.022, 0.028, 0.62, 8), matDarkFrame, 0, 0, 0.42, Math.PI * 0.5, 0, 0);
+
+      // -----------------------------------------------------------------------
+      // C. OMBRO ESQUERDO + POD DE 6 MÍSSEIS + TAMBOR DORSAL + 25MM BUSHMASTER
+      // -----------------------------------------------------------------------
+      // Suporte articulado do ombro esquerdo
+      rig.leftShoulder.position.set(1.26, 1.56, 0.02);
+      rig.torso.add(rig.leftShoulder);
+
+      // Cilindro hidráulico horizontal unindo torso ao braço esquerdo
+      addShadowMesh(rig.leftShoulder, new THREE.CylinderGeometry(0.24, 0.24, 0.88, 14), matGunmetal, 0.16, 0, 0, 0, 0, Math.PI * 0.5);
+      addShadowMesh(rig.leftShoulder, new THREE.CylinderGeometry(0.27, 0.27, 0.18, 14), matDarkFrame, 0.02, 0, 0, 0, 0, Math.PI * 0.5);
+      addShadowMesh(rig.leftShoulder, new THREE.BoxGeometry(0.68, 0.42, 0.62), matArmorPrimary, 0.56, 0.06, 0);
+
+      // POD DE 6 MÍSSEIS (2x3) montado sobre o ombro esquerdo (MISSILE POT)
+      rig.missilePod.position.set(0.32, 0.62, -0.08);
+      rig.missilePod.rotation.set(-0.22, 0.06, -0.06);
+      rig.leftShoulder.add(rig.missilePod);
+      addShadowMesh(rig.missilePod, new THREE.BoxGeometry(0.96, 0.62, 0.92), matArmorPrimary, 0, 0, 0);
+      addShadowMesh(rig.missilePod, new THREE.BoxGeometry(0.90, 0.54, 0.16), matDarkFrame, 0, 0, -0.44);
+      // 6 Células de míssil com tampas articuladas
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 3; col++) {
+          const cx = -0.28 + col * 0.28;
+          const cy = 0.14 - row * 0.26;
+          addShadowMesh(rig.missilePod, new THREE.BoxGeometry(0.22, 0.20, 0.08), matDarkFrame, cx, cy, 0.44);
+          // Ogiva vermelha/metálica dentro da célula
+          addShadowMesh(rig.missilePod, new THREE.ConeGeometry(0.055, 0.16, 8), matSteel, cx, cy, 0.42, Math.PI * 0.5, 0, 0);
+
+          const hatchPivot = new THREE.Group();
+          hatchPivot.position.set(cx, cy + 0.10, 0.48);
+          addShadowMesh(hatchPivot, new THREE.BoxGeometry(0.23, 0.21, 0.04), matArmorSecondary, 0, -0.10, 0);
+          rig.missilePod.add(hatchPivot);
+          rig.missileHatches.push(hatchPivot);
+
+          const muzzle = new THREE.Object3D();
+          muzzle.position.set(cx, cy, 0.56);
+          rig.missilePod.add(muzzle);
+          rig.missileMuzzles.push(muzzle);
+        }
+      }
+
+      // TAMBOR CILÍNDRICO DE MUNIÇÃO 25MM (montado na lateral externa do ombro esquerdo)
+      const ammoDrum = new THREE.Group();
+      ammoDrum.position.set(1.12, 0.24, -0.18);
+      ammoDrum.rotation.set(0.24, 0, -0.34);
+      rig.leftShoulder.add(ammoDrum);
+      addShadowMesh(ammoDrum, new THREE.CylinderGeometry(0.36, 0.36, 1.12, 18), matArmorPrimary, 0, 0, 0);
+      addShadowMesh(ammoDrum, new THREE.CylinderGeometry(0.38, 0.38, 0.18, 18), matWarningBand, 0, 0.20, 0);
+      addShadowMesh(ammoDrum, new THREE.CylinderGeometry(0.38, 0.38, 0.10, 18), matDarkFrame, 0, 0.56, 0);
+      addShadowMesh(ammoDrum, new THREE.CylinderGeometry(0.38, 0.38, 0.10, 18), matDarkFrame, 0, -0.56, 0);
+      addShadowMesh(ammoDrum, new THREE.BoxGeometry(0.26, 0.72, 0.26), matGunmetal, -0.32, -0.05, 0.06);
+
+      // Braço esquerdo (úmero + cotovelo + antebraço blindado)
+      addShadowMesh(rig.leftShoulder, new THREE.BoxGeometry(0.32, 0.92, 0.36), matDarkFrame, 0.62, -0.54, 0.02);
+      addShadowMesh(rig.leftShoulder, new THREE.BoxGeometry(0.38, 0.58, 0.42), matArmorPrimary, 0.66, -0.46, 0.02);
+
+      rig.leftElbow.position.set(0.62, -1.04, 0.04);
+      rig.leftElbow.rotation.set(-0.62, -0.16, 0.06);
+      rig.leftShoulder.add(rig.leftElbow);
+      addShadowMesh(rig.leftElbow, new THREE.CylinderGeometry(0.18, 0.18, 0.38, 12), matGunmetal, 0, 0, 0, 0, 0, Math.PI * 0.5);
+      addShadowMesh(rig.leftElbow, new THREE.BoxGeometry(0.34, 0.86, 0.38), matGunmetal, 0, -0.46, 0);
+      // Escudo blindado do antebraço esquerdo
+      addShadowMesh(rig.leftElbow, makeBeveledPlate([[-0.24, -0.48], [0.24, -0.48], [0.20, 0.44], [-0.20, 0.44]], 0.16, 0.03), matArmorPrimary, 0.24, -0.46, 0, 0, Math.PI * 0.5, 0);
+      // Mão mecânica esquerda
+      addShadowMesh(rig.leftElbow, new THREE.BoxGeometry(0.22, 0.24, 0.26), matDarkFrame, -0.02, -0.96, 0.04);
+
+      // CANHÃO 25MM BUSHMASTER (acoplado à mão esquerda)
+      rig.bushmasterGroup.position.set(-0.04, -1.02, 0.46);
+      rig.bushmasterGroup.rotation.set(0.62, 0.08, 0);
+      rig.leftElbow.add(rig.bushmasterGroup);
+
+      // Corpo principal bullpup / frame da Bushmaster
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.26, 0.46, 1.38), matGunmetal, 0, 0.02, 0.18);
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.30, 0.16, 0.96), matDarkFrame, 0, 0.28, 0.22); // Trilho superior Picatinny
+      // Guarda-mão angular frontal
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.16, 0.14, 0.84), matDarkFrame, 0, -0.28, 0.22);
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.16, 0.42, 0.14), matDarkFrame, 0, -0.10, 0.62, 0.38, 0, 0);
+      // Módulo laser verde sob o cano
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.14, 0.12, 0.34), matDarkFrame, 0, -0.18, 0.72);
+      addShadowMesh(rig.bushmasterGroup, new THREE.BoxGeometry(0.08, 0.06, 0.04), matEmeraldGlass, 0, -0.18, 0.90);
+
+      // Cano móvel com recuo da 25mm Bushmaster
+      rig.bushmasterBarrel.position.set(0, 0.08, 0.88);
+      rig.bushmasterGroup.add(rig.bushmasterBarrel);
+      addShadowMesh(rig.bushmasterBarrel, new THREE.CylinderGeometry(0.065, 0.085, 0.56, 10), matDarkFrame, 0, 0, 0.22, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.bushmasterBarrel, new THREE.CylinderGeometry(0.048, 0.055, 0.52, 10), matSteel, 0, 0, 0.68, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.bushmasterBarrel, new THREE.CylinderGeometry(0.072, 0.065, 0.16, 8), matDarkFrame, 0, 0, 0.98, Math.PI * 0.5, 0, 0);
+      rig.bushmasterMuzzle.position.set(0, 0, 1.12);
+      rig.bushmasterBarrel.add(rig.bushmasterMuzzle);
+
+      // FITA / CALHA FLEXÍVEL DE MUNIÇÃO (ligando o tambor dorsal à 25mm Bushmaster!)
+      const chuteCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.30, -0.32, -0.26),
+        new THREE.Vector3(1.62, -1.15, -0.10),
+        new THREE.Vector3(1.34, -1.72, 0.24),
+        new THREE.Vector3(0.76, -1.62, 0.48)
+      ]);
+      const chuteGeo = new THREE.TubeGeometry(chuteCurve, 22, 0.105, 8, false);
+      addShadowMesh(rig.leftShoulder, chuteGeo, matSteel);
+      // Elos metálicos ao longo da fita de munição
+      for (let i = 1; i < 14; i++) {
+        const pt = chuteCurve.getPoint(i / 14);
+        const tan = chuteCurve.getTangent(i / 14);
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 6, 8), matDarkFrame);
+        link.position.copy(pt);
+        _qA.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+        link.quaternion.copy(_qA);
+        link.castShadow = true;
+        rig.leftShoulder.add(link);
+      }
+
+      // -----------------------------------------------------------------------
+      // D. OMBRO DIREITO + BRAÇO + BAZUCA ANTIVEÍCULO HE (HIGH EXPLOSIVE)
+      // -----------------------------------------------------------------------
+      rig.rightShoulder.position.set(-1.22, 1.56, 0.02);
+      rig.torso.add(rig.rightShoulder);
+
+      addShadowMesh(rig.rightShoulder, new THREE.CylinderGeometry(0.24, 0.24, 0.72, 14), matGunmetal, -0.10, 0, 0, 0, 0, Math.PI * 0.5);
+      addShadowMesh(rig.rightShoulder, makeBeveledPlate([[-0.38, -0.34], [0.38, -0.34], [0.32, 0.36], [-0.32, 0.36]], 0.58, 0.04), matArmorPrimary, -0.48, 0.08, 0, 0, Math.PI * 0.5, 0);
+      addShadowMesh(rig.rightShoulder, new THREE.BoxGeometry(0.32, 0.88, 0.34), matDarkFrame, -0.52, -0.52, 0.04);
+      addShadowMesh(rig.rightShoulder, new THREE.BoxGeometry(0.38, 0.52, 0.40), matArmorPrimary, -0.56, -0.44, 0.04);
+
+      rig.rightElbow.position.set(-0.52, -1.00, 0.06);
+      rig.rightElbow.rotation.set(-1.05, 0.14, 0);
+      rig.rightShoulder.add(rig.rightElbow);
+      addShadowMesh(rig.rightElbow, new THREE.CylinderGeometry(0.17, 0.17, 0.36, 12), matGunmetal, 0, 0, 0, 0, 0, Math.PI * 0.5);
+      addShadowMesh(rig.rightElbow, new THREE.BoxGeometry(0.32, 0.78, 0.36), matGunmetal, 0, -0.42, 0);
+      addShadowMesh(rig.rightElbow, makeBeveledPlate([[-0.22, -0.40], [0.22, -0.40], [0.18, 0.38], [-0.18, 0.38]], 0.14, 0.03), matArmorPrimary, -0.22, -0.42, 0, 0, Math.PI * 0.5, 0);
+      addShadowMesh(rig.rightElbow, new THREE.BoxGeometry(0.24, 0.24, 0.26), matDarkFrame, 0.02, -0.86, 0.08);
+
+      // BAZUCA ANTIVEÍCULO HE (apoiada sobre o ombro direito e empunhada pela mão)
+      rig.bazookaGroup.position.set(-0.56, 0.32, 0.36);
+      rig.bazookaGroup.rotation.set(0.32, -0.06, 0);
+      rig.rightShoulder.add(rig.bazookaGroup);
+
+      // Tubo metálico principal longo
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.21, 0.22, 3.05, 18), matBazookaTube, 0, 0, 0.62, Math.PI * 0.5, 0, 0);
+      // Faixa vermelha/branca de advertência no tubo
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.218, 0.218, 0.22, 18), matWarningBand, 0, 0, 1.08, Math.PI * 0.5, 0, 0);
+      // Colar reforçado + boca quadrada/chanfrada frontal
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.26, 0.25, 0.42, 14), matDarkFrame, 0, 0, 1.52, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.bazookaGroup, new THREE.BoxGeometry(0.54, 0.54, 0.52), matDarkFrame, 0, 0, 2.08);
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.22, 0.24, 0.26, 16), matSteel, 0, 0, 2.38, Math.PI * 0.5, 0, 0);
+      // Mira laser verde sob a boca da bazuca
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.065, 0.065, 0.32, 10), matDarkFrame, 0.14, -0.32, 2.16, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.045, 0.045, 0.06, 10), matEmeraldGlass, 0.14, -0.32, 2.33, Math.PI * 0.5, 0, 0);
+
+      // Bloco da culatra blindada (Desert Tan) + Carregador superior curvo + Mira óptica lateral + Venturi traseiro
+      addShadowMesh(rig.bazookaGroup, new THREE.BoxGeometry(0.56, 0.62, 1.24), matArmorPrimary, 0, 0.06, -0.78);
+      // Carregador superior inclinado (Magazine)
+      const magGroup = new THREE.Group();
+      magGroup.position.set(0, 0.64, -0.82);
+      magGroup.rotation.x = -0.34;
+      rig.bazookaGroup.add(magGroup);
+      addShadowMesh(magGroup, new THREE.BoxGeometry(0.34, 0.72, 0.54), matDarkFrame, 0, 0, 0);
+      addShadowMesh(magGroup, new THREE.BoxGeometry(0.38, 0.14, 0.58), matGunmetal, 0, 0.34, 0);
+      // Mira óptica lateral
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.11, 0.11, 0.58, 12), matDarkFrame, -0.34, 0.22, -0.22, Math.PI * 0.5, 0, 0);
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), matEmeraldGlass, -0.34, 0.22, 0.08, Math.PI * 0.5, 0, 0);
+      // Empunhadura sob o tubo (encontra a mão direita)
+      addShadowMesh(rig.bazookaGroup, new THREE.BoxGeometry(0.14, 0.42, 0.18), matDarkFrame, 0, -0.36, 0.88, 0.25, 0, 0);
+      // Cone de exaustão traseiro (Venturi)
+      addShadowMesh(rig.bazookaGroup, new THREE.CylinderGeometry(0.22, 0.38, 0.64, 14), matDarkFrame, 0, 0.02, -1.66, Math.PI * 0.5, 0, 0);
+
+      rig.bazookaMuzzle.position.set(0, 0, 2.58);
+      rig.bazookaGroup.add(rig.bazookaMuzzle);
+      rig.bazookaRearVent.position.set(0, 0.02, -2.02);
+      rig.bazookaGroup.add(rig.bazookaRearVent);
+
+      // -----------------------------------------------------------------------
+      // E. PERNAS PESADAS + ESCUDOS DE CANELA + ESTEIRAS CATERPILLAR INTEGRADAS
+      // -----------------------------------------------------------------------
+      for (const side of ['left', 'right']) {
+        const s = side === 'left' ? 1 : -1;
+
+        // Articulação do quadril (Hip)
+        const hip = new THREE.Group();
+        hip.position.set(s * 0.92, -0.12, 0);
+        rig.pelvis.add(hip);
+
+        // Eixo do quadril
+        addShadowMesh(hip, new THREE.CylinderGeometry(0.24, 0.24, 0.42, 12), matGunmetal, -s * 0.14, 0, 0, 0, 0, Math.PI * 0.5);
+
+        // Coxa blindada robusta (com cintas táticas)
+        const thigh = new THREE.Group();
+        thigh.rotation.x = -0.34;
+        hip.add(thigh);
+        addShadowMesh(thigh, new THREE.BoxGeometry(0.68, 1.38, 0.82), matArmorPrimary, 0, -0.66, 0.04);
+        addShadowMesh(thigh, new THREE.BoxGeometry(0.74, 0.16, 0.88), matStrap, 0, -0.38, 0.04);
+        addShadowMesh(thigh, new THREE.BoxGeometry(0.74, 0.14, 0.88), matStrap, 0, -0.94, 0.04);
+        addShadowMesh(thigh, new THREE.BoxGeometry(0.56, 1.24, 0.52), matDarkFrame, 0, -0.66, -0.18);
+
+        // Joelho (Knee) + Escudo de Canela Enorme + Esteira Caterpillar Traseira
+        const knee = new THREE.Group();
+        knee.position.set(0, -1.32, 0.14);
+        knee.rotation.x = 0.58;
+        thigh.add(knee);
+
+        // Tambor articulado do joelho
+        addShadowMesh(knee, new THREE.CylinderGeometry(0.28, 0.28, 0.78, 14), matGunmetal, 0, 0, 0, 0, 0, Math.PI * 0.5);
+
+        // Grande escudo blindado frontal da canela (estende-se acima do joelho, assinatura visual do L5-M1!)
+        const shinArmorPts = [
+          [-0.44, -1.48], [0.44, -1.48], [0.56, -0.20],
+          [0.48, 0.54], [0.20, 0.72], [-0.20, 0.72],
+          [-0.48, 0.54], [-0.56, -0.20]
+        ];
+        addShadowMesh(knee, makeBeveledPlate(shinArmorPts, 0.44, 0.06), matArmorPrimary, 0, -0.56, 0.32);
+        // Chapas laterais protetoras da perna
+        addShadowMesh(knee, makeBeveledPlate([[-0.48, -0.96], [0.48, -0.96], [0.38, 0.42], [-0.36, 0.42]], 0.18, 0.04), matArmorPrimary, s * 0.48, -0.68, 0.04, 0, Math.PI * 0.5, 0);
+        // Estrutura interna da canela
+        addShadowMesh(knee, new THREE.BoxGeometry(0.58, 1.56, 0.56), matDarkFrame, 0, -0.82, 0);
+
+        // Tornozelo + Pé estabilizador frontal + ESTEIRA CATERPILLAR TRASEIRA
+        const ankle = new THREE.Group();
+        ankle.position.set(0, -1.68, -0.02);
+        ankle.rotation.x = -0.24;
+        knee.add(ankle);
+
+        // Pé frontal blindado (garra estabilizadora)
+        addShadowMesh(ankle, new THREE.BoxGeometry(0.72, 0.24, 0.96), matGunmetal, 0, -0.10, 0.34);
+        addShadowMesh(ankle, new THREE.BoxGeometry(0.62, 0.16, 0.42), matArmorSecondary, 0, 0.04, 0.62, 0.28, 0, 0);
+        // Ponteira metálica antiderrapante
+        addShadowMesh(ankle, new THREE.BoxGeometry(0.76, 0.10, 0.26), matSteel, 0, -0.17, 0.78);
+
+        // UNIDADE DE ESTEIRA CATERPILLAR (traseira da perna/calcanhar, fiel ao 993.jpg!)
+        const trackUnit = new THREE.Group();
+        trackUnit.position.set(0, -0.02, -0.52);
+        ankle.add(trackUnit);
+
+        // Perfil trapezoidal da esteira
+        const trackShape = [
+          [-0.58, -0.20], [0.58, -0.20], [0.46, 0.32], [-0.28, 0.48], [-0.62, 0.12]
+        ];
+        addShadowMesh(trackUnit, makeBeveledPlate(trackShape, 0.56, 0.03), matTrackRubber, 0, 0, 0, 0, Math.PI * 0.5, 0);
+        // Bloco blindado interno das polias
+        addShadowMesh(trackUnit, new THREE.BoxGeometry(0.60, 0.34, 0.92), matDarkFrame, 0, 0.04, 0);
+
+        // Rodas/polias da esteira (giram no modo Esteira!)
+        const wheelCoords = [[0, -0.08, -0.44], [0, -0.08, 0.0], [0, -0.08, 0.42], [0, 0.26, -0.22]];
+        for (const [wx, wy, wz] of wheelCoords) {
+          const w = addShadowMesh(trackUnit, new THREE.CylinderGeometry(0.13, 0.13, 0.64, 10), matSteel, wx, wy, wz, 0, 0, Math.PI * 0.5);
+          rig.roadWheels.push(w);
+        }
+
+        rig.legs[side] = { hip, thigh, knee, ankle, trackUnit };
+      }
+
+      // Garante que os pés toquem exatamente y = 0 no chão
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      rig.pelvis.position.y -= box.min.y;
+      rig.pelvisBaseY = rig.pelvis.position.y;
+
+      return rig;
+    }
+
+    const mecha = buildL5M1Mecha();
+    worldRoot.add(mecha.root);
+
+    // =========================================================================
+    // 8. SISTEMA DE PROJÉTEIS, TRAÇANTES, MÍSSEIS, FUMAÇA & EXPLOSÕES
+    // =========================================================================
+    const projectiles = [];
+    const fxParticles = [];
+    const muzzleFlashes = [];
+
+    const geoTracer = new THREE.BoxGeometry(0.06, 0.06, 0.95);
+    const matTracer = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const geoRocket = new THREE.CylinderGeometry(0.09, 0.10, 0.68, 8);
+    geoRocket.rotateX(Math.PI * 0.5);
+    const matRocket = new THREE.MeshStandardMaterial({ color: 0x3f4739, roughness: 0.45, metalness: 0.4 });
+    const geoSmoke = new THREE.DodecahedronGeometry(0.18, 0);
+    const geoFlash = new THREE.IcosahedronGeometry(0.35, 0);
+
+    function spawnFlash(worldPos, colorHex, scale = 1.0, life = 0.09) {
+      const m = new THREE.Mesh(
+        geoFlash,
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
+      );
+      _vA.copy(worldPos);
+      worldRoot.worldToLocal(_vA);
+      m.position.copy(_vA);
+      m.scale.setScalar(scale);
+      worldRoot.add(m);
+      muzzleFlashes.push({ mesh: m, life: 0, maxLife: life, baseScale: scale });
+    }
+
+    function spawnSmokePuff(localPos, colorHex = 0xcbd5e1, scale = 1.0, vy = 0.7, maxLife = 0.75) {
+      const m = new THREE.Mesh(
+        geoSmoke,
+        new THREE.MeshStandardMaterial({ color: colorHex, flatShading: true, roughness: 0.95, transparent: true, opacity: 0.78 })
+      );
+      m.position.copy(localPos);
+      m.scale.setScalar(scale);
+      worldRoot.add(m);
+      fxParticles.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 1.4 * scale,
+        vy: vy + Math.random() * 0.8,
+        vz: (Math.random() - 0.5) * 1.4 * scale,
+        life: 0,
+        maxLife,
+        baseScale: scale
+      });
+    }
+
+    function spawnExplosion(localPos, big = true) {
+      playExplosion(big);
+      const count = big ? 16 : 8;
+      for (let i = 0; i < count; i++) {
+        const isFire = i < count * 0.55;
+        spawnSmokePuff(
+          localPos,
+          isFire ? (i % 2 === 0 ? 0xf97316 : 0xfacc15) : 0x475569,
+          (big ? 1.5 : 0.85) * (0.6 + Math.random() * 0.8),
+          (big ? 2.4 : 1.4) + Math.random() * 1.5,
+          big ? 0.85 : 0.55
+        );
+      }
+      _vB.copy(localPos);
+      worldRoot.localToWorld(_vB);
+      spawnFlash(_vB, 0xfb923c, big ? 2.8 : 1.5, 0.16);
+    }
+
+    let bushmasterBurstLeft = 0;
+    let bushmasterCooldown = 0;
+
+    function fireBushmasterBurst() {
+      ensureAudio();
+      bushmasterBurstLeft = 6;
+      activeWeaponIndex = 0;
+      showToast('🔫 25mm Bushmaster — Rajada disparada!');
+    }
+
+    function fireSingleBushmasterRound() {
+      playBushmasterShot();
+      mecha.bushmasterRecoil = 1.0;
+
+      mecha.bushmasterMuzzle.getWorldPosition(_vA);
+      mecha.bushmasterMuzzle.getWorldQuaternion(_qA);
+      spawnFlash(_vA, 0xfef08a, 1.05, 0.06);
+
+      worldRoot.worldToLocal(_vA);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(_qA);
+      // Converte direção do mundo para o espaço local do worldRoot
+      dir.applyQuaternion(worldRoot.quaternion.clone().invert()).normalize();
+      dir.x += (Math.random() - 0.5) * 0.025;
+      dir.y += (Math.random() - 0.5) * 0.025;
+      dir.normalize();
+
+      const mesh = new THREE.Mesh(geoTracer, matTracer);
+      mesh.position.copy(_vA);
+      mesh.lookAt(_vB.copy(_vA).add(dir));
+      worldRoot.add(mesh);
+
+      projectiles.push({
+        type: 'bullet',
+        mesh,
+        vel: dir.multiplyScalar(44),
+        life: 0,
+        maxLife: 0.72
+      });
+    }
+
+    function fireBazooka() {
+      ensureAudio();
+      playBazookaLaunch();
+      activeWeaponIndex = 1;
+      mecha.bazookaRecoil = 1.0;
+
+      // Flash na boca frontal e fumaça no venturi traseiro
+      mecha.bazookaMuzzle.getWorldPosition(_vA);
+      mecha.bazookaMuzzle.getWorldQuaternion(_qA);
+      spawnFlash(_vA, 0xf97316, 1.9, 0.12);
+
+      mecha.bazookaRearVent.getWorldPosition(_vC);
+      worldRoot.worldToLocal(_vC);
+      for (let i = 0; i < 6; i++) spawnSmokePuff(_vC, 0x94a3b8, 1.0, 0.5, 0.7);
+
+      worldRoot.worldToLocal(_vA);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(_qA).normalize();
+
+      const mesh = new THREE.Mesh(geoRocket, matRocket);
+      mesh.position.copy(_vA);
+      mesh.lookAt(_vB.copy(_vA).add(dir));
+      worldRoot.add(mesh);
+
+      projectiles.push({
+        type: 'bazooka',
+        mesh,
+        vel: dir.multiplyScalar(22),
+        life: 0,
+        maxLife: 1.15,
+        smokeTimer: 0
+      });
+      showToast('🚀 Bazuca Antiveículo HE disparada!');
+    }
+
+    let missileQueue = 0;
+    let missileTimer = 0;
+
+    function fireMissileSalvo() {
+      ensureAudio();
+      activeWeaponIndex = 2;
+      missileQueue = 6;
+      missileTimer = 0;
+      mecha.missileHatchOpen = 1.6;
+      showToast('🎯 Pod de Mísseis — Lançando salva x6!');
+    }
+
+    function launchSingleMissile(idx) {
+      playMissileWhoosh();
+      const muzzle = mecha.missileMuzzles[idx % mecha.missileMuzzles.length];
+      muzzle.getWorldPosition(_vA);
+      spawnFlash(_vA, 0xfde047, 0.85, 0.08);
+      worldRoot.worldToLocal(_vA);
+
+      // Trajetória em arco tático para frente
+      const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), mecha.root.rotation.y);
+      const side = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), mecha.root.rotation.y);
+      const spread = ((idx % 3) - 1) * 2.4;
+
+      const vel = fwd.multiplyScalar(14.5).addScaledVector(side, spread);
+      vel.y = 6.2 + (idx % 2) * 1.4;
+
+      const mesh = new THREE.Mesh(geoRocket, matRocket);
+      mesh.scale.setScalar(0.62);
+      mesh.position.copy(_vA);
+      mesh.lookAt(_vB.copy(_vA).add(vel));
+      worldRoot.add(mesh);
+
+      projectiles.push({
+        type: 'missile',
+        mesh,
+        vel,
+        life: 0,
+        maxLife: 1.25,
+        smokeTimer: 0
+      });
+    }
+
+    function fireActiveWeapon() {
+      if (activeWeaponIndex === 0) fireBushmasterBurst();
+      else if (activeWeaponIndex === 1) fireBazooka();
+      else fireMissileSalvo();
+    }
+
+    // =========================================================================
+    // 9. CONTROLES DESKTOP & META QUEST 3S (WEBXR IMMERSIVE-AR)
+    // =========================================================================
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Digit1' || e.code === 'KeyF') fireBushmasterBurst();
+      else if (e.code === 'Digit2') fireBazooka();
+      else if (e.code === 'Digit3') fireMissileSalvo();
+      else if (e.code === 'Space') { e.preventDefault(); fireActiveWeapon(); }
+      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleDriveMode();
+      else if (e.code === 'KeyC') cyclePaintVariant();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    function toggleDriveMode() {
+      trackDriveMode = !trackDriveMode;
+      const btn = document.getElementById('btn-drive');
+      btn.textContent = trackDriveMode ? '🚜 Modo: Esteiras' : '⚙️ Modo: Bípede';
+      btn.classList.toggle('active', trackDriveMode);
+      showToast(trackDriveMode ? '🚜 Esteiras Caterpillar engatadas!' : '⚙️ Modo de Caminhada Bípede ativado!');
+    }
+
+    const paintKeys = Object.keys(PAINT_VARIANTS);
+    let paintIdx = 0;
+    function cyclePaintVariant() {
+      paintIdx = (paintIdx + 1) % paintKeys.length;
+      applyPaintVariant(paintKeys[paintIdx]);
+    }
+
+    // Botões do HUD
+    document.getElementById('btn-bushmaster').addEventListener('click', fireBushmasterBurst);
+    document.getElementById('btn-bazooka').addEventListener('click', fireBazooka);
+    document.getElementById('btn-missiles').addEventListener('click', fireMissileSalvo);
+    document.getElementById('btn-drive').addEventListener('click', toggleDriveMode);
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      ensureAudio();
+      soundEnabled = !soundEnabled;
+      document.getElementById('btn-sound').textContent = soundEnabled ? '🔊 Som' : '🔇 Mudo';
+    });
+    document.querySelectorAll('.swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.variant;
+        paintIdx = paintKeys.indexOf(key);
+        applyPaintVariant(key);
+      });
+    });
+
+    // --- WEBXR QUEST 3S: HIT-TEST & LASER NA MÃO ESQUERDA + LOCOMOÇÃO NA DIREITA ---
+    let leftHitTestSource = null;
+    let leftHitTestRequested = false;
+    let reticleVisible = false;
+    const prevBtn = { leftTrigger: false, leftX: false, rightTrigger: false, rightA: false, rightB: false };
+
+    const leftLaserGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -1)
+    ]);
+    const leftLaserLine = new THREE.Line(
+      leftLaserGeo,
+      new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85 })
+    );
+    leftLaserLine.visible = false;
+    scene.add(leftLaserLine);
+
+    // Retículo exato de 4,5 mm (0.0045 m) na superfície apontada
+    const reticleGroup = new THREE.Group();
+    const reticleDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.00225, 16),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
+    );
+    reticleDot.rotation.x = -Math.PI * 0.5;
+    const reticleRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.0034, 0.0045, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+    );
+    reticleRing.rotation.x = -Math.PI * 0.5;
+    reticleGroup.add(reticleDot, reticleRing);
+    reticleGroup.visible = false;
+    scene.add(reticleGroup);
+
+    // Botão AR — requestSession chamado DIRETAMENTE no clique (sem await antes!)
+    document.getElementById('btn-ar').addEventListener('click', () => {
+      ensureAudio();
+      if (isARMode) {
+        const s = renderer.xr.getSession();
+        if (s) s.end();
+        return;
+      }
+      if (!navigator.xr) {
+        showToast('WebXR indisponível neste navegador. Abra no Meta Quest 3S!');
+        return;
+      }
+      navigator.xr.requestSession('immersive-ar', {
+        requiredFeatures: ['local-floor'],
+        optionalFeatures: ['hit-test', 'dom-overlay'],
+        domOverlay: { root: document.body }
+      }).then((session) => {
+        renderer.xr.setReferenceSpaceType('local-floor');
+        renderer.xr.setSession(session);
+
+        isARMode = true;
+        leftHitTestSource = null;
+        leftHitTestRequested = false;
+
+        scene.background = null;
+        scene.fog = null;
+        studioFloorGroup.visible = false;
+        arShadowPlane.visible = true;
+        controls.enabled = false;
+
+        // Escala real: 6.5m * 0.04 = 26,0 cm sobre a mesa/chão
+        worldRoot.scale.setScalar(AR_WORLD_SCALE);
+        worldRoot.position.set(0, 0, -0.65);
+
+        document.getElementById('btn-ar').textContent = '❌ Sair AR';
+        document.getElementById('mode-badge').textContent = '🥽 AR ATIVO • 26cm';
+        showToast('🥽 AR Ativo! Aponte o laser esquerdo + Gatilho para posicionar o L5-M1.');
+
+        session.addEventListener('end', () => {
+          isARMode = false;
+          leftHitTestSource = null;
+          leftHitTestRequested = false;
+          leftLaserLine.visible = false;
+          reticleGroup.visible = false;
+
+          scene.background = studioBg;
+          scene.fog = new THREE.FogExp2(0x1b2026, 0.016);
+          studioFloorGroup.visible = true;
+          arShadowPlane.visible = false;
+          controls.enabled = true;
+
+          worldRoot.scale.setScalar(1.0);
+          worldRoot.position.set(0, 0, 0);
+          document.getElementById('btn-ar').textContent = '🥽 AR (Quest 3S)';
+          document.getElementById('mode-badge').textContent = '6.5m | 10t | 26cm AR';
+        });
+      }).catch((err) => {
+        showToast('Erro ao abrir AR: ' + (err?.message || 'verifique permissões'));
+      });
+    });
+
+    const xrMoveInput = { x: 0, y: 0 };
+
+    function updateXRControllers(frame) {
+      xrMoveInput.x = 0;
+      xrMoveInput.y = 0;
+      reticleVisible = false;
+      leftLaserLine.visible = false;
+
+      const session = renderer.xr.getSession();
+      const refSpace = renderer.xr.getReferenceSpace();
+      if (!session || !refSpace || !frame) return;
+
+      for (const source of session.inputSources) {
+        if (!source.gamepad) continue;
+        const gp = source.gamepad;
+
+        // MÃO ESQUERDA: Laser + Hit-Test + Reposicionamento + Reset (X) — Analógico BLOQUEADO!
+        if (source.handedness === 'left') {
+          if (DISABLE_LEFT_THUMBSTICK) {
+            // Nunca ler gp.axes da mão esquerda (proteção contra drift físico)
+          }
+
+          if (!leftHitTestRequested && source.targetRaySpace && session.requestHitTestSource) {
+            leftHitTestRequested = true;
+            session.requestHitTestSource({ space: source.targetRaySpace })
+              .then(hts => { leftHitTestSource = hts; })
+              .catch(() => {});
+          }
+
+          const rayPose = source.targetRaySpace ? frame.getPose(source.targetRaySpace, refSpace) : null;
+          if (rayPose) {
+            leftLaserLine.visible = true;
+            leftLaserLine.position.set(rayPose.transform.position.x, rayPose.transform.position.y, rayPose.transform.position.z);
+            leftLaserLine.quaternion.set(rayPose.transform.orientation.x, rayPose.transform.orientation.y, rayPose.transform.orientation.z, rayPose.transform.orientation.w);
+            leftLaserLine.scale.set(1, 1, 1.5);
+          }
+
+          if (leftHitTestSource) {
+            const hits = frame.getHitTestResults(leftHitTestSource);
+            if (hits.length > 0) {
+              const hitPose = hits[0].getPose(refSpace);
+              if (hitPose) {
+                reticleVisible = true;
+                reticleGroup.visible = true;
+                reticleGroup.position.set(hitPose.transform.position.x, hitPose.transform.position.y, hitPose.transform.position.z);
+                if (rayPose) {
+                  const dist = leftLaserLine.position.distanceTo(reticleGroup.position);
+                  leftLaserLine.scale.set(1, 1, Math.max(0.05, dist));
+                }
+              }
+            } else {
+              reticleGroup.visible = false;
+            }
+          }
+
+          // Gatilho Esquerdo: Reposiciona o L5-M1 sobre a superfície apontada
+          const lTrig = !!gp.buttons[0]?.pressed;
+          if (lTrig && !prevBtn.leftTrigger && reticleVisible) {
+            worldRoot.position.copy(reticleGroup.position);
+            mecha.root.position.set(0, 0, 0);
+            showToast('📍 L5-M1 posicionado na superfície!');
+          }
+          prevBtn.leftTrigger = lTrig;
+
+          // Botão X (buttons[4] esquerdo): Reseta posição do mecha
+          const lX = !!gp.buttons[4]?.pressed;
+          if (lX && !prevBtn.leftX) {
+            mecha.root.position.set(0, 0, 0);
+            mecha.root.rotation.y = 0;
+            showToast('🔄 L5-M1 reposicionado no ponto inicial.');
+          }
+          prevBtn.leftX = lX;
+        }
+
+        // MÃO DIREITA: Analógico (mover) + Gatilho (atirar) + A (Esteiras) + B (Trocar Arma)
+        if (source.handedness === 'right') {
+          const ax = gp.axes[2] || 0;
+          const ay = gp.axes[3] || 0;
+          const dz = 0.14;
+          xrMoveInput.x = Math.abs(ax) > dz ? ax : 0;
+          xrMoveInput.y = Math.abs(ay) > dz ? ay : 0;
+
+          const rTrig = !!gp.buttons[0]?.pressed;
+          if (rTrig && !prevBtn.rightTrigger) fireActiveWeapon();
+          prevBtn.rightTrigger = rTrig;
+
+          const rA = !!gp.buttons[4]?.pressed;
+          if (rA && !prevBtn.rightA) toggleDriveMode();
+          prevBtn.rightA = rA;
+
+          const rB = !!gp.buttons[5]?.pressed;
+          if (rB && !prevBtn.rightB) {
+            activeWeaponIndex = (activeWeaponIndex + 1) % 3;
+            const names = ['25mm Bushmaster', 'Bazuca HE', 'Pod Mísseis x6'];
+            showToast(`🎯 Arma selecionada: ${names[activeWeaponIndex]}`);
+          }
+          prevBtn.rightB = rB;
+        }
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 10. LOOP DE ANIMAÇÃO PROCEDURAL (CAMINHADA BÍPEDE, ESTEIRAS & ARMAS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function updateMecha(dt) {
+      // Leitura de entrada de movimento (Desktop WASD ou Analógico Direito Quest 3S)
+      let inX = xrMoveInput.x;
+      let inY = xrMoveInput.y;
+      if (keys['KeyW'] || keys['ArrowUp']) inY -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inY += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
+
+      const inputMag = Math.min(1, Math.hypot(inX, inY));
+      const maxSpd = trackDriveMode ? 6.8 : 2.8;
+
+      if (inputMag > 0.05) {
+        camera.getWorldDirection(_vCamFwd);
+        _vCamFwd.y = 0;
+        if (_vCamFwd.lengthSq() > 0.001) _vCamFwd.normalize();
+        else _vCamFwd.set(0, 0, -1);
+
+        _vCamRight.set(-_vCamFwd.z, 0, _vCamFwd.x);
+        _vMoveDir.set(0, 0, 0)
+          .addScaledVector(_vCamFwd, -inY)
+          .addScaledVector(_vCamRight, inX)
+          .normalize();
+
+        const desiredYaw = Math.atan2(_vMoveDir.x, _vMoveDir.z);
+        let diff = desiredYaw - mecha.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        mecha.root.rotation.y += diff * Math.min(1, dt * (trackDriveMode ? 5.2 : 4.2));
+
+        mecha.speed = THREE.MathUtils.lerp(mecha.speed, maxSpd * inputMag, dt * 5.0);
+        mecha.root.position.x += Math.sin(mecha.root.rotation.y) * mecha.speed * dt;
+        mecha.root.position.z += Math.cos(mecha.root.rotation.y) * mecha.speed * dt;
+      } else {
+        mecha.speed = THREE.MathUtils.lerp(mecha.speed, 0, dt * 6.5);
+      }
+
+      // Transição suave entre Postura Bípede e Agachamento nas Esteiras Caterpillar
+      mecha.crouchAlpha = THREE.MathUtils.lerp(mecha.crouchAlpha, trackDriveMode ? 1.0 : 0.0, dt * 5.5);
+      const ca = mecha.crouchAlpha;
+
+      const L = mecha.legs.left;
+      const R = mecha.legs.right;
+
+      if (ca > 0.5 && mecha.speed > 0.25) {
+        // Roda as esteiras Caterpillar e solta poeira traseira
+        TEX_TRACKS.offset.y -= dt * mecha.speed * 0.45;
+        for (const w of mecha.roadWheels) w.rotation.x += dt * mecha.speed * 2.4;
+        if (Math.random() < dt * 10) {
+          _vA.set((Math.random() - 0.5) * 1.6, 0.12, -0.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), mecha.root.rotation.y).add(mecha.root.position);
+          spawnSmokePuff(_vA, 0x94a3b8, 0.48, 0.4, 0.45);
+        }
+      }
+
+      // Ciclo de marcha pesada (10 toneladas)
+      const walkRatio = Math.min(1, mecha.speed / 2.6) * (1 - ca);
+      if (walkRatio > 0.05) {
+        mecha.walkPhase += dt * (2.6 + mecha.speed * 1.15);
+        const sSign = Math.sin(mecha.walkPhase) >= 0 ? 1 : -1;
+        if (sSign !== mecha.lastStepSign) {
+          mecha.lastStepSign = sSign;
+          playHeavyFootstep();
+          _vA.set(sSign * 0.9, 0.1, 0.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), mecha.root.rotation.y).add(mecha.root.position);
+          spawnSmokePuff(_vA, 0x94a3b8, 0.6, 0.5, 0.5);
+        }
+      }
+
+      const sL = Math.sin(mecha.walkPhase) * walkRatio;
+      const cL = Math.cos(mecha.walkPhase) * walkRatio;
+      const sR = -sL;
+      const cR = -cL;
+
+      // Posição vertical da pélvis (afunda ~0.58m no modo Esteiras + leve bob ao andar + respiração hidráulica)
+      const idleBreath = Math.sin(simTime * 1.7) * 0.025;
+      const walkBob = Math.abs(Math.sin(mecha.walkPhase)) * 0.14 * walkRatio;
+      mecha.pelvis.position.y = mecha.pelvisBaseY - ca * 0.56 + walkBob + idleBreath;
+      mecha.pelvis.rotation.z = sL * 0.045;
+      mecha.pelvis.rotation.x = ca * 0.08 + (mecha.speed / 8) * 0.05;
+
+      // Pernas (Caminhada Bípede vs. Base Agachada nas Esteiras)
+      L.thigh.rotation.x = THREE.MathUtils.lerp(-0.34 + sL * 0.46, -0.78, ca);
+      L.knee.rotation.x  = THREE.MathUtils.lerp(0.58 + Math.max(0, cL) * 0.48, 1.24, ca);
+      L.ankle.rotation.x = THREE.MathUtils.lerp(-0.24 - sL * 0.26, -0.46, ca);
+
+      R.thigh.rotation.x = THREE.MathUtils.lerp(-0.34 + sR * 0.46, -0.78, ca);
+      R.knee.rotation.x  = THREE.MathUtils.lerp(0.58 + Math.max(0, cR) * 0.48, 1.24, ca);
+      R.ankle.rotation.x = THREE.MathUtils.lerp(-0.24 - sR * 0.26, -0.46, ca);
+
+      // Recuo das armas & animação dos braços + tampas do Pod de Mísseis
+      mecha.bushmasterRecoil = THREE.MathUtils.lerp(mecha.bushmasterRecoil, 0, dt * 16);
+      mecha.bazookaRecoil = THREE.MathUtils.lerp(mecha.bazookaRecoil, 0, dt * 6.5);
+
+      mecha.bushmasterBarrel.position.z = 0.88 - mecha.bushmasterRecoil * 0.22;
+      mecha.bazookaGroup.position.z = 0.36 - mecha.bazookaRecoil * 0.36;
+
+      // Estabilização do torso + balanço tático
+      mecha.torso.rotation.y = Math.sin(simTime * 0.55) * 0.04 - sL * 0.06;
+      mecha.torso.rotation.x = -mecha.bazookaRecoil * 0.09 + Math.sin(simTime * 1.7) * 0.012;
+      mecha.leftShoulder.rotation.x = -mecha.bushmasterRecoil * 0.06 + sR * 0.08;
+      mecha.rightShoulder.rotation.x = -mecha.bazookaRecoil * 0.14 + sL * 0.06;
+
+      // Tampas do Pod de 6 Mísseis abrem durante o disparo
+      if (mecha.missileHatchOpen > 0) mecha.missileHatchOpen -= dt;
+      const targetHatchAngle = mecha.missileHatchOpen > 0 ? -1.45 : 0;
+      for (const h of mecha.missileHatches) {
+        h.rotation.x = THREE.MathUtils.lerp(h.rotation.x, targetHatchAngle, dt * 10);
+      }
+
+      // Rajada da 25mm Bushmaster
+      if (bushmasterBurstLeft > 0) {
+        bushmasterCooldown -= dt;
+        if (bushmasterCooldown <= 0) {
+          fireSingleBushmasterRound();
+          bushmasterBurstLeft--;
+          bushmasterCooldown = 0.095;
+        }
+      }
+
+      // Salva escalonada dos 6 Mísseis
+      if (missileQueue > 0) {
+        missileTimer -= dt;
+        if (missileTimer <= 0) {
+          launchSingleMissile(6 - missileQueue);
+          missileQueue--;
+          missileTimer = 0.11;
+        }
+      }
+    }
+
+    function updateProjectilesAndFX(dt) {
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life += dt;
+
+        if (p.type === 'missile') {
+          p.vel.y -= 9.2 * dt; // Arco balístico dos micro-mísseis
+        } else if (p.type === 'bazooka') {
+          p.vel.y -= 2.2 * dt;
+        }
+
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.lookAt(_vB.copy(p.mesh.position).add(p.vel));
+
+        if (p.type === 'bazooka' || p.type === 'missile') {
+          p.smokeTimer -= dt;
+          if (p.smokeTimer <= 0) {
+            p.smokeTimer = 0.035;
+            spawnSmokePuff(p.mesh.position, 0xe2e8f0, p.type === 'bazooka' ? 0.62 : 0.36, 0.35, 0.45);
+          }
+        }
+
+        const hitGround = p.mesh.position.y <= 0.08;
+        if (hitGround || p.life >= p.maxLife) {
+          if (p.type === 'bazooka') spawnExplosion(p.mesh.position, true);
+          else if (p.type === 'missile') spawnExplosion(p.mesh.position, false);
+          else if (hitGround) spawnSmokePuff(p.mesh.position, 0x94a3b8, 0.42, 0.6, 0.35);
+
+          worldRoot.remove(p.mesh);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+        const f = muzzleFlashes[i];
+        f.life += dt;
+        const k = f.life / f.maxLife;
+        if (k >= 1) {
+          worldRoot.remove(f.mesh);
+          f.mesh.material.dispose();
+          muzzleFlashes.splice(i, 1);
+        } else {
+          f.mesh.scale.setScalar(f.baseScale * (1 + k * 0.8));
+          f.mesh.material.opacity = (1 - k) * 0.95;
+        }
+      }
+
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const fx = fxParticles[i];
+        fx.life += dt;
+        const k = fx.life / fx.maxLife;
+        if (k >= 1) {
+          worldRoot.remove(fx.mesh);
+          fx.mesh.material.dispose();
+          fxParticles.splice(i, 1);
+        } else {
+          fx.mesh.position.x += fx.vx * dt;
+          fx.mesh.position.y += fx.vy * dt;
+          fx.mesh.position.z += fx.vz * dt;
+          fx.vy *= 0.96;
+          fx.mesh.scale.setScalar(fx.baseScale * (1 + k * 1.1));
+          fx.mesh.material.opacity = (1 - k) * 0.78;
+        }
+      }
+    }
+
+    renderer.setAnimationLoop((time, frame) => {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      simTime += dt;
+
+      if (isARMode && frame) {
+        updateXRControllers(frame);
+      } else {
+        controls.update();
+      }
+
+      updateMecha(dt);
+      updateProjectilesAndFX(dt);
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
